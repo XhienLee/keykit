@@ -1,0 +1,16 @@
+# One line per shared file: the path, then the apps that keep a copy.
+# Apps: sealkey stashkey sendkey dropkey stampkey
+js/core.js sealkey stashkey sendkey dropkey stampkey
+js/format.js sealkey stashkey sendkey dropkey stampkey
+js/key.js sealkey stashkey sendkey dropkey stampkey
+js/words.js sealkey stashkey sendkey dropkey stampkey
+js/keypair.js sealkey dropkey stampkey
+vendor/libsodium/LICENSE sealkey stashkey sendkey dropkey stampkey
+vendor/libsodium/libsodium-sumo.mjs sealkey stashkey sendkey dropkey stampkey
+vendor/libsodium/libsodium-wrappers.mjs sealkey stashkey sendkey dropkey stampkey
+tests/helpers.mjs sealkey stashkey sendkey dropkey stampkey
+family/lib.js stashkey sendkey dropkey stampkey
+family/ui.js stashkey sendkey dropkey stampkey
+family/family.css stashkey sendkey dropkey stampkey
+css/app.css stashkey sendkey dropkey stampkey
+family/lib.php stashkey sendkey dropkey

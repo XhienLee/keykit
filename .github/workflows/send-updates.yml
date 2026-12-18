@@ -1,0 +1,91 @@
+# Sends the shared files to Sealkey, Stashkey, Sendkey, Dropkey and Stampkey.
+#
+# Runs when you push a version tag (v1.0.0, v1.1.0, ...) or when you press
+# "Run workflow" on the Actions tab. keykit's own tests run first. Then each app
+# gets the shared files it keeps (see keykit.manifest), its own fast tests run
+# with them, and the change is committed straight to the app's main branch.
+#
+# Needs one secret in this repo: KEYKIT_SYNC_TOKEN, a fine-grained token that
+# can write Contents on the five app repos (see README).
+
+name: Send the shared files to the apps
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+env:
+  BOT_NAME: XhienLee
+  BOT_EMAIL: 159688962+XhienLee@users.noreply.github.com
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
+
+  send:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [sealkey, stashkey, sendkey, dropkey, stampkey]
+    steps:
+      - name: Get keykit
+        uses: actions/checkout@v4
+        with:
+          path: keykit
+
+      - name: Get ${{ matrix.app }}
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/${{ matrix.app }}
+          token: ${{ secrets.KEYKIT_SYNC_TOKEN }}
+          path: app
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl, pdo_sqlite, sodium
+
+      - name: Copy the shared files
+        id: copy
+        run: |
+          ./keykit/sync.sh "${{ matrix.app }}" app
+          if [ -z "$(git -C app status --porcelain)" ]; then
+            echo "The shared files are already up to date in ${{ matrix.app }}."
+            echo "changed=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=yes" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run ${{ matrix.app }} tests with the new files
+        if: steps.copy.outputs.changed == 'yes'
+        working-directory: app
+        run: |
+          if ls tests/*.test.mjs >/dev/null 2>&1; then node --test tests/*.test.mjs; fi
+          if [ -f tests/api.php ]; then php tests/api.php; fi
+
+      - name: Send the update
+        if: steps.copy.outputs.changed == 'yes'
+        working-directory: app
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('manual-{0}', github.sha) }}
+        run: |
+          git config user.name  "$BOT_NAME"
+          git config user.email "$BOT_EMAIL"
+          git add -A
+          git commit -m "Update the shared files to keykit $VERSION"
+          git push origin HEAD:main
